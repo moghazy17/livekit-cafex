@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+ENV/
+dist/
+build/
+*.egg-info/
+
+# Node / frontend tooling
+node_modules/
+coverage/
+
+# Environment and logs
+.env
+.env.*
+!.env.example
+*.log
+*.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
+
+
+PLAN.md
+*.pdf
