@@ -10,32 +10,45 @@
   <body>
     <header class="topbar">
       <h1>Social Coffee - Voice Order</h1>
-      <span id="statusPill" class="status-pill" data-state="idle">idle</span>
+      <div class="status-wrap">
+        <div id="stateIndicator" class="state-indicator" data-state="idle" aria-hidden="true"></div>
+        <span id="statusPill" class="status-pill" data-state="idle">idle</span>
+      </div>
     </header>
 
     <main class="shell">
-      <section class="order-panel" aria-labelledby="orderTitle">
-        <div class="order-header">
-          <div>
-            <h2 id="orderTitle">Order Station</h2>
-            <p id="roomLabel">No active room</p>
+      <div class="main-column">
+        <section class="order-panel" aria-labelledby="orderTitle">
+          <div class="order-header">
+            <div>
+              <h2 id="orderTitle">Order Station</h2>
+              <p id="roomLabel">No active room</p>
+            </div>
+            <button id="startButton" type="button">Start Order</button>
           </div>
-          <button id="startButton" type="button">Start Order</button>
-        </div>
 
-        <div class="check-display" aria-live="polite">
-          <span>Check Number</span>
-          <strong id="checkNumber">-</strong>
-        </div>
-      </section>
+          <div class="check-display" aria-live="polite">
+            <span>Check Number</span>
+            <strong id="checkNumber">-</strong>
+            <p id="checkSummary"></p>
+            <button id="newOrderButton" type="button" hidden>New Order</button>
+          </div>
+        </section>
 
-      <section class="transcript-panel" aria-labelledby="transcriptTitle">
-        <h2 id="transcriptTitle">Transcript</h2>
-        <div id="transcript" class="transcript" aria-live="polite"></div>
-      </section>
+        <section class="transcript-panel" aria-labelledby="transcriptTitle">
+          <h2 id="transcriptTitle">Transcript</h2>
+          <div id="transcript" class="transcript" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <aside id="cartPanel" class="cart-panel" data-state="empty" aria-labelledby="cartTitle">
+        <h2 id="cartTitle">Cart</h2>
+        <ul id="cartList"></ul>
+        <p id="cartTotal">0 items</p>
+      </aside>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.18.1/dist/livekit-client.umd.min.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

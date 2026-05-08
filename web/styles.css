@@ -25,6 +25,12 @@ body {
   color: #ffffff;
 }
 
+.status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 h1,
 h2,
 p {
@@ -69,16 +75,114 @@ h2 {
   background: #64c27b;
 }
 
+.state-indicator {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  background: #dfe6e2;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+}
+
+.state-indicator::before,
+.state-indicator::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: inherit;
+  background: #627074;
+}
+
+.state-indicator[data-state="listening"] {
+  background: #9bd1c5;
+}
+
+.state-indicator[data-state="listening"]::before {
+  inset: 9px 14px;
+  border-radius: 10px;
+  background: #0f766e;
+  animation: listen-pulse 1.2s ease-in-out infinite;
+}
+
+.state-indicator[data-state="listening"]::after {
+  inset: auto 12px 8px;
+  width: 18px;
+  height: 7px;
+  border: 2px solid #0f766e;
+  border-top: 0;
+  background: transparent;
+  border-radius: 0 0 12px 12px;
+}
+
+.state-indicator[data-state="thinking"] {
+  background: #ffd166;
+}
+
+.state-indicator[data-state="thinking"]::before {
+  inset: 8px;
+  background: transparent;
+  border: 4px solid rgba(35, 50, 54, 0.28);
+  border-top-color: #233236;
+  animation: spin 0.85s linear infinite;
+}
+
+.state-indicator[data-state="thinking"]::after {
+  display: none;
+}
+
+.state-indicator[data-state="speaking"] {
+  background: #a8c7fa;
+}
+
+.state-indicator[data-state="speaking"]::before,
+.state-indicator[data-state="speaking"]::after {
+  inset: 18px 7px;
+  height: 6px;
+  background: #2b5fa8;
+  animation: speak-wave 0.8s ease-in-out infinite;
+}
+
+.state-indicator[data-state="speaking"]::after {
+  inset-inline: 12px;
+  animation-delay: 0.16s;
+}
+
+.state-indicator[data-state="done"] {
+  background: #64c27b;
+}
+
+.state-indicator[data-state="done"]::before {
+  inset: 11px 10px;
+  width: 18px;
+  height: 10px;
+  border-left: 4px solid #ffffff;
+  border-bottom: 4px solid #ffffff;
+  background: transparent;
+  border-radius: 0;
+  transform: rotate(-45deg);
+}
+
+.state-indicator[data-state="done"]::after {
+  display: none;
+}
+
 .shell {
-  width: min(1040px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 32px));
   margin: 28px auto;
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+}
+
+.main-column {
+  display: grid;
   gap: 20px;
 }
 
 .order-panel,
-.transcript-panel {
+.transcript-panel,
+.cart-panel {
   border: 1px solid #d9ded9;
   border-radius: 8px;
   background: #ffffff;
@@ -142,6 +246,17 @@ button:disabled {
   line-height: 1;
 }
 
+.check-display p {
+  color: #415054;
+  font-weight: 700;
+  min-height: 1.3em;
+}
+
+#newOrderButton {
+  width: fit-content;
+  margin-top: 6px;
+}
+
 .transcript-panel {
   min-height: 420px;
   padding: 20px;
@@ -178,6 +293,78 @@ button:disabled {
   line-height: 1.45;
 }
 
+.cart-panel {
+  align-self: start;
+  min-height: 220px;
+  padding: 20px;
+  position: sticky;
+  top: 20px;
+}
+
+#cartList {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.cart-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 42px;
+  border-bottom: 1px solid #edf0ed;
+  padding-bottom: 10px;
+}
+
+.cart-row-name {
+  font-weight: 700;
+}
+
+.cart-row-qty {
+  min-width: 48px;
+  border-radius: 8px;
+  padding: 6px 8px;
+  text-align: center;
+  background: #ecf6f3;
+  color: #0f766e;
+  font-weight: 800;
+}
+
+#cartTotal {
+  margin-top: 18px;
+  color: #627074;
+  font-weight: 800;
+}
+
+@keyframes listen-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(15, 118, 110, 0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes speak-wave {
+  0%,
+  100% {
+    transform: scaleY(0.65);
+  }
+  50% {
+    transform: scaleY(2.3);
+  }
+}
+
 @media (max-width: 760px) {
   .topbar {
     align-items: flex-start;
@@ -186,6 +373,10 @@ button:disabled {
 
   .shell {
     grid-template-columns: 1fr;
+  }
+
+  .cart-panel {
+    position: static;
   }
 
   .order-header {

@@ -120,7 +120,10 @@ def _headers(token: PosToken) -> dict[str, str]:
     }
 
 
-def _check_body(menu_item_id: int, idempotency_id: str) -> dict[str, Any]:
+def _check_body(items: list[tuple[int, int]], idempotency_id: str) -> dict[str, Any]:
+    if not items:
+        raise ValueError("items must not be empty")
+
     loc_ref = _required_env("POS_LOC_REF")
     rvc_ref = _env_int("POS_RVC_REF")
     org_short_name = _required_env("POS_ORG_SHORT_NAME")
@@ -140,12 +143,12 @@ def _check_body(menu_item_id: int, idempotency_id: str) -> dict[str, Any]:
             "checkEmployeeRef": _env_int("POS_CHECK_EMPLOYEE_REF"),
             "tableGroupNumber": 0,
         },
-        "menuItems": [{"quantity": 1, "menuItemId": menu_item_id}],
+        "menuItems": [{"quantity": qty, "menuItemId": menu_item_id} for menu_item_id, qty in items],
         "tenders": [{"tenderId": _env_int("POS_TENDER_ID"), "amount": 1}],
     }
 
 
-def _parse_check_response(response: httpx.Response) -> dict[str, Any]:
+def _parse_check_response(response: httpx.Response, items: list[tuple[int, int]]) -> dict[str, Any]:
     try:
         header = response.json()["header"]
         check_number = header["checkNumber"]
@@ -158,7 +161,7 @@ def _parse_check_response(response: httpx.Response) -> dict[str, Any]:
     if status != "open":
         raise PosRequestError(f"POS response status is not open: {status!r}")
 
-    return {"check_number": check_number, "status": status}
+    return {"check_number": check_number, "item_count": sum(qty for _, qty in items), "status": status}
 
 
 def _remaining_seconds(deadline: float) -> float:
@@ -170,7 +173,7 @@ def _remaining_seconds(deadline: float) -> float:
 
 async def _post_check(
     client: httpx.AsyncClient,
-    menu_item_id: int,
+    items: list[tuple[int, int]],
     token: PosToken,
 ) -> httpx.Response:
     idempotency_id = uuid.uuid4().hex
@@ -180,7 +183,7 @@ async def _post_check(
         response = await client.post(
             f"{_base_url()}/checks",
             headers=_headers(token),
-            json=_check_body(menu_item_id, idempotency_id),
+            json=_check_body(items, idempotency_id),
         )
         status = response.status_code
         return response
@@ -193,18 +196,21 @@ async def _post_check(
     finally:
         latency_ms = (time.monotonic() - started) * 1000
         logger.info(
-            "pos /checks status=%s latency_ms=%.1f idempotency_id=%s token=%s",
+            "pos /checks status=%s latency_ms=%.1f idempotency_id=%s item_count=%s token=%s",
             status,
             latency_ms,
             idempotency_id,
+            sum(qty for _, qty in items),
             _mask_token(token.access_token),
         )
 
 
-async def create_check(menu_item_id: int) -> dict[str, Any]:
-    """Create one open POS check for a single menu item."""
+async def create_check(items: list[tuple[int, int]]) -> dict[str, Any]:
+    """Create one open POS check for one or more menu items."""
 
     load_dotenv()
+    if not items:
+        raise PosRequestError("POS check requires at least one item")
     if _token is None:
         raise PosRequestError("POS token missing; authenticate() must run before create_check()")
 
@@ -212,7 +218,7 @@ async def create_check(menu_item_id: int) -> dict[str, Any]:
     try:
         async with asyncio.timeout(5.0):
             async with httpx.AsyncClient(timeout=httpx.Timeout(_remaining_seconds(deadline))) as client:
-                response = await _post_check(client, menu_item_id, _token)
+                response = await _post_check(client, items, _token)
 
                 if response.status_code == 401:
                     logger.warning("pos /checks returned 401; refreshing token once")
@@ -223,12 +229,12 @@ async def create_check(menu_item_id: int) -> dict[str, Any]:
                     if _token is None:
                         raise PosRequestError("POS token missing after refresh")
                     client.timeout = httpx.Timeout(_remaining_seconds(deadline))
-                    response = await _post_check(client, menu_item_id, _token)
+                    response = await _post_check(client, items, _token)
 
                 if response.status_code < 200 or response.status_code >= 300:
                     raise PosRequestError(f"POS check failed with HTTP {response.status_code}")
 
-                return _parse_check_response(response)
+                return _parse_check_response(response, items)
     except TimeoutError as exc:
         raise PosRequestError("POS request timed out") from exc
     except httpx.HTTPError as exc:
