@@ -1,18 +1,38 @@
 const TOKEN_ENDPOINT = window.TOKEN_ENDPOINT || "http://localhost:7880/token";
 const CHECK_TOPIC = "voice-order.check";
+const CART_TOPIC = "voice-order.cart";
+const STATE_TOPIC = "voice-order.state";
+const AGENT_STATE_ATTRIBUTE = "lk.agent.state";
 
 const startButton = document.querySelector("#startButton");
 const statusPill = document.querySelector("#statusPill");
+const stateIndicator = document.querySelector("#stateIndicator");
 const roomLabel = document.querySelector("#roomLabel");
 const transcript = document.querySelector("#transcript");
 const checkNumber = document.querySelector("#checkNumber");
+const checkSummary = document.querySelector("#checkSummary");
+const newOrderButton = document.querySelector("#newOrderButton");
+const cartPanel = document.querySelector("#cartPanel");
+const cartList = document.querySelector("#cartList");
+const cartTotal = document.querySelector("#cartTotal");
 
 let room;
 let localTrack;
 
 function setStatus(state) {
   statusPill.dataset.state = state;
+  stateIndicator.dataset.state = state;
   statusPill.textContent = state;
+}
+
+function setStatusFromAttribute(state) {
+  const mapped = {
+    initializing: "idle",
+    listening: "listening",
+    thinking: "thinking",
+    speaking: "speaking",
+  }[state || "initializing"];
+  if (statusPill.dataset.state !== "done") setStatus(mapped || "idle");
 }
 
 function appendLine(role, text) {
@@ -31,7 +51,10 @@ function appendLine(role, text) {
 function resetView() {
   transcript.textContent = "";
   checkNumber.textContent = "-";
+  checkSummary.textContent = "";
+  newOrderButton.hidden = true;
   roomLabel.textContent = "No active room";
+  renderCart([], 0);
 }
 
 function attachRemoteAudio(track) {
@@ -41,14 +64,61 @@ function attachRemoteAudio(track) {
   document.body.append(element);
 }
 
+function renderCart(items, totalQuantity) {
+  cartList.textContent = "";
+  for (const item of items || []) {
+    const row = document.createElement("li");
+    row.className = "cart-row";
+    const name = document.createElement("span");
+    name.className = "cart-row-name";
+    name.textContent = item.name;
+    const quantity = document.createElement("span");
+    quantity.className = "cart-row-qty";
+    quantity.textContent = `× ${item.quantity}`;
+    row.append(name, quantity);
+    cartList.append(row);
+  }
+  const count = Number.isInteger(totalQuantity) ? totalQuantity : 0;
+  cartPanel.dataset.state = count === 0 ? "empty" : "active";
+  cartTotal.textContent = `${count} ${count === 1 ? "item" : "items"}`;
+}
+
+function renderCheckConfirmation(number, itemCount) {
+  const count = Number.isInteger(itemCount) ? itemCount : 0;
+  checkNumber.textContent = String(number);
+  checkSummary.textContent = `Order placed — check #${number}, ${count} ${count === 1 ? "item" : "items"}`;
+  newOrderButton.hidden = false;
+}
+
 function handleData(payload, topic) {
-  if (topic !== CHECK_TOPIC) return;
+  if (![CHECK_TOPIC, CART_TOPIC, STATE_TOPIC].includes(topic)) return;
   const text = new TextDecoder().decode(payload);
   const data = JSON.parse(text);
-  if (Number.isInteger(data.check_number)) {
-    checkNumber.textContent = String(data.check_number);
+
+  if (topic === CART_TOPIC) {
+    renderCart(data.items, data.total_quantity);
+  } else if (topic === CHECK_TOPIC && Number.isInteger(data.check_number)) {
+    renderCheckConfirmation(data.check_number, data.item_count);
     setStatus("done");
+  } else if (topic === STATE_TOPIC) {
+    setStatusFromAttribute(data.state);
   }
+}
+
+function changedIncludesAttribute(changed) {
+  if (!changed) return false;
+  if (Array.isArray(changed)) return changed.includes(AGENT_STATE_ATTRIBUTE);
+  if (changed instanceof Map) return changed.has(AGENT_STATE_ATTRIBUTE);
+  if (changed instanceof Set) return changed.has(AGENT_STATE_ATTRIBUTE);
+  return Object.prototype.hasOwnProperty.call(changed, AGENT_STATE_ATTRIBUTE);
+}
+
+function readChangedAttribute(changed, participant) {
+  if (changed instanceof Map) return changed.get(AGENT_STATE_ATTRIBUTE);
+  if (changed && !Array.isArray(changed) && !(changed instanceof Set)) {
+    return changed[AGENT_STATE_ATTRIBUTE];
+  }
+  return participant.attributes?.[AGENT_STATE_ATTRIBUTE];
 }
 
 function wireRoomEvents(activeRoom) {
@@ -68,13 +138,17 @@ function wireRoomEvents(activeRoom) {
       try {
         handleData(payload, topic);
       } catch (error) {
-        appendLine("system", `Could not read check data: ${error.message}`);
+        appendLine("system", `Could not read room data: ${error.message}`);
       }
-    })
-    .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      const hasAgent = speakers.some((speaker) => !speaker.isLocal);
-      if (statusPill.dataset.state !== "done") setStatus(hasAgent ? "speaking" : "listening");
     });
+
+  if (RoomEvent.ParticipantAttributesChanged) {
+    activeRoom.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+      if (!participant?.isLocal && changedIncludesAttribute(changed)) {
+        setStatusFromAttribute(readChangedAttribute(changed, participant));
+      }
+    });
+  }
 
   if (RoomEvent.TranscriptionReceived) {
     activeRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
@@ -118,6 +192,24 @@ async function startOrder() {
   appendLine("system", "Microphone connected");
 }
 
+function resetOrderSession() {
+  newOrderButton.hidden = true;
+  renderCart([], 0);
+  checkNumber.textContent = "-";
+  checkSummary.textContent = "";
+  setStatus("idle");
+  if (localTrack) {
+    localTrack.stop();
+    localTrack = undefined;
+  }
+  if (room) {
+    room.disconnect();
+    room = undefined;
+  }
+  startButton.disabled = false;
+  startButton.textContent = "Start Order";
+}
+
 startButton.addEventListener("click", async () => {
   try {
     await startOrder();
@@ -128,6 +220,8 @@ startButton.addEventListener("click", async () => {
     appendLine("system", error.message);
   }
 });
+
+newOrderButton.addEventListener("click", resetOrderSession);
 
 window.addEventListener("beforeunload", () => {
   if (localTrack) localTrack.stop();
