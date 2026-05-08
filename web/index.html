@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Social Coffee - Voice Order</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Social Coffee - Voice Order</h1>
+      <span id="statusPill" class="status-pill" data-state="idle">idle</span>
+    </header>
+
+    <main class="shell">
+      <section class="order-panel" aria-labelledby="orderTitle">
+        <div class="order-header">
+          <div>
+            <h2 id="orderTitle">Order Station</h2>
+            <p id="roomLabel">No active room</p>
+          </div>
+          <button id="startButton" type="button">Start Order</button>
+        </div>
+
+        <div class="check-display" aria-live="polite">
+          <span>Check Number</span>
+          <strong id="checkNumber">-</strong>
+        </div>
+      </section>
+
+      <section class="transcript-panel" aria-labelledby="transcriptTitle">
+        <h2 id="transcriptTitle">Transcript</h2>
+        <div id="transcript" class="transcript" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

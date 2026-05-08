@@ -1,0 +1,9 @@
+livekit-agents==1.5.8
+livekit-plugins-elevenlabs==1.5.3
+livekit-plugins-google==1.5.4
+livekit-plugins-silero==1.5.2
+livekit-api==1.1.0
+httpx==0.28.1
+fastapi==0.115.12
+uvicorn==0.34.2
+python-dotenv==1.1.0
